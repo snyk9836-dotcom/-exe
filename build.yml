@@ -1,0 +1,44 @@
+name: Build APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Locate project
+        run: |
+          if [ ! -f settings.gradle ]; then
+            if [ ! -f mgs2-finder.zip ]; then
+              echo "::error::Upload mgs2-finder.zip (or the project files) to the repository root"
+              exit 1
+            fi
+            unzip -o mgs2-finder.zip -x '.github/*'
+          fi
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Android SDK packages
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0"'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Download zstd library
+        run: curl -fL --retry 3 https://cdn.jsdelivr.net/npm/fzstd@0.1.1/umd/index.js -o app/src/main/assets/fzstd.js
+      - name: Build debug APK
+        run: gradle :app:assembleDebug --no-daemon --stacktrace
+      - name: Collect APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk mgs2-finder.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mgs2-finder-apk
+          path: mgs2-finder.apk
+          if-no-files-found: error
+      - name: Explain failure
+        if: failure()
+        run: echo "::error::Build failed. Open the first red step and copy the lines under 'What went wrong'."
