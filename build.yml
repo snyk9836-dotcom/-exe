@@ -1,0 +1,25 @@
+name: build apk
+on:
+  release:
+    types: [published]
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.event.release.tag_name }}
+    steps:
+      - run: gh release download "$TAG" -p '*.zip' && unzip -o '*.zip'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - run: curl -fL https://cdn.jsdelivr.net/npm/fzstd@0.1.1/umd/index.js -o app/src/main/assets/fzstd.js
+      - run: gradle assembleDebug --no-daemon
+      - run: cp app/build/outputs/apk/debug/app-debug.apk mgs2-finder.apk && gh release upload "$TAG" mgs2-finder.apk --clobber
